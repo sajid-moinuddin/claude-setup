@@ -24,7 +24,7 @@ Outputs:
 
 ## Phase 1 — Reconnaissance
 
-Read `CLAUDE.md`/`AGENTS.md` (if present), `CONTRIBUTING.md`, and any style guide under `docs/` — these hold the *stated* conventions. Then gather raw signals in parallel — run the commands in [references/recon-commands.md](references/recon-commands.md), which also holds the architecture-classification table:
+Read `CLAUDE.md`/`AGENTS.md` (if present), `CONTRIBUTING.md`, and any style guide under `docs/` — these hold the *stated* conventions. Then gather raw signals in parallel — run the commands in the [appendix](#appendix--reconnaissance-commands), which also holds the architecture-classification table:
 
 - Package manifests → languages, frameworks, scripts/commands
 - Tooling configs (linter, formatter, CI workflows, `Makefile`) → *enforced* conventions
@@ -110,10 +110,69 @@ Change nothing else in the file.
 
 ## Phase 7 — Sharpen the glossary
 
-Run the `/domain-modeling` skill to challenge and sharpen the seeded terms with the user, removing `(unverified)` markers as terms are confirmed. If it's unavailable, walk the user through the `(unverified)` list yourself, one term at a time.
+Interview the user through the `(unverified)` terms, a few at a time, updating `docs/llm/domain-glossary.md` inline as each resolves — don't batch edits to the end. The moves:
+
+- **Challenge conflicts.** When the user's answer contradicts a definition already in the glossary, call it out immediately: "The glossary defines 'cancellation' as X, but you seem to mean Y — which is it?"
+- **Sharpen fuzzy language.** When the user answers with a vague or overloaded word, propose a precise canonical term: "You're saying 'account' — do you mean the Customer or the User? Those are different things."
+- **Stress-test with scenarios.** For each relationship between terms, invent a concrete edge-case scenario that forces the user to be precise about the boundary: "A customer cancels after the shipment is dispatched — is that still a Cancellation, or a Return?"
+- **Cross-reference the code.** When the user states how something works, check whether the code agrees; surface contradictions: "The code cancels entire Orders, but you said partial cancellation is possible — which is right?"
+- Remove a term's `(unverified)` marker only when its definition survived at least one challenge or scenario.
 
 **Done when:** every term is either verified or the user has explicitly deferred it (leave those marked `(unverified)`).
 
 ## Wrap-up
 
 Report to the user: the files written under `docs/llm/`, what was detected vs. not detected, any stated-vs-actual divergences found, and which `(unverified)` glossary terms still need their input.
+
+## Appendix — Reconnaissance commands
+
+Every command must tolerate absence (`2>/dev/null`, `|| echo "not found"`). Don't use shell to read individual files — Read the manifest, configs, and docs directly. Shell earns its keep only for **aggregations** the Read tool can't do: counting, ranking, and git statistics. `git ls-files` is the backbone: it is path-agnostic and respects `.gitignore`, so it works on any layout without guessing directory names.
+
+```bash
+# 1. Directory structure (git-tracked only, top 3 levels)
+git ls-files | cut -d/ -f1-3 | sort -u | head -80
+
+# 2. Language mix
+git ls-files | grep -oE '\.[a-z]+$' | sort | uniq -c | sort -rn | head -10
+
+# 3. Largest source files (complexity hot spots — candidates to Read in Phase 2)
+git ls-files '*.py' '*.ts' '*.tsx' '*.go' '*.java' '*.rb' '*.rs' | xargs wc -l 2>/dev/null | sort -rn | head -20
+
+# 4. Most-edited files (rank for the key-file map)
+git log --format='' --name-only --since="1 year ago" | sort | uniq -c | sort -rn | head -20
+
+# 5. Test inventory: count + locate runner configs
+git ls-files | grep -cE '(test_|_test\.|\.test\.|\.spec\.)'
+git ls-files | grep -E 'jest\.config|vitest\.config|pytest\.ini|playwright\.config|tox\.ini|conftest\.py' | head
+
+# 6. Commit-message style and branch naming
+git log --oneline -25
+git branch -a --format='%(refname:short)' 2>/dev/null | head -15
+
+# 7. Active code paths (last 90 days — conventions must come from these, not dead code)
+git log --format='' --name-only --since="90 days ago" | sort -u | head -40
+
+# 8. Anti-pattern mining: what keeps going wrong (feeds Phase 4's Anti-patterns section)
+git log --oneline --since="1 year ago" | grep -iE "fix|revert|regress" | head -25
+
+# 9. Environment variables referenced in code
+git grep -hoE '(process\.env\.|os\.environ\[.|os\.getenv\(.|ENV\[.)[A-Z_]{3,}' 2>/dev/null | grep -oE '[A-Z_]{3,}' | sort -u | head -30
+
+# 10. Domain-noun sources for Phase 5 (schemas, models, type definitions)
+git ls-files | grep -iE 'schema|models|types|entities|domain|migrations' | grep -vE 'test|node_modules' | head -15
+```
+
+### Architecture classification
+
+| Signal | Architecture pattern |
+|--------|---------------------|
+| `app/` directory with `page.tsx` | Next.js App Router (file-based routing) |
+| `src/routes/` with Express imports | Express REST API |
+| FastAPI decorators | Python REST/async API |
+| `docker-compose.yml` with multiple services | Microservices |
+| Single `main.go` with handlers | Go monolith |
+| `packages/` or `apps/` at root | Monorepo |
+| Prisma/Drizzle schema file | ORM-managed database |
+| `k8s/` or `terraform/` directories | Infrastructure as Code |
+
+Multiple sibling packages (e.g. two importable top-level packages, `packages/*`, or Maven modules) mean conventions may diverge per package — Phase 2 must sample each and note divergences instead of averaging them away.
