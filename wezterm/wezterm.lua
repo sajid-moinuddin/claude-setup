@@ -2,20 +2,9 @@ local wezterm = require("wezterm")
 local act = wezterm.action
 local config = wezterm.config_builder and wezterm.config_builder() or {}
 
--- classic Ubuntu terminal look (Tango palette + aubergine background)
-config.colors = {
-	foreground = "#FFFFFF",
-	background = "#300A24",
-	cursor_bg = "#FFFFFF",
-	cursor_fg = "#300A24",
-	cursor_border = "#FFFFFF",
-	selection_fg = "#300A24",
-	selection_bg = "#B5D5FF",
-	ansi = { "#2E3436", "#CC0000", "#4E9A06", "#C4A000", "#3465A4", "#75507B", "#06989A", "#D3D7CF" },
-	brights = { "#555753", "#EF2929", "#8AE234", "#FCE94F", "#729FCF", "#AD7FA8", "#34E2E2", "#EEEEEC" },
-}
+config.color_scheme = "Ayu Mirage"
 
-config.font = wezterm.font("Ubuntu Mono")
+config.font = wezterm.font("monospace", { weight = "Bold" })
 config.font_size = 13.0
 config.window_background_opacity = 1.0
 config.hide_tab_bar_if_only_one_tab = true
